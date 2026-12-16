@@ -1,0 +1,55 @@
+# CPU 断点续训验证配置（epochs=6，从 cpu_quick 的 last.pt 续到第 6 epoch）
+project: runs
+name: cpu_resume
+
+data:
+  root: datasets/NEU-DET
+  nc: 6
+  names: [crazing, inclusion, patches, pitted_surface, rolled_in_scale, scratches]
+  imgsz: 320
+  mosaic: 0.8
+  close_mosaic: 1
+  hsv_h: 0.0
+  hsv_s: 0.0
+  hsv_v: 0.4
+  flip_lr: 0.5
+  scale: 0.5
+
+model:
+  cfg: yolov8n.yaml
+  pretrained: yolov8n.pt
+  hf_width: 16
+  use_hf: true
+  gate_mode: class
+
+train:
+  epochs: 6
+  batch: 8
+  workers: 0
+  optimizer: SGD
+  lr0: 0.01
+  lrf: 0.01
+  momentum: 0.937
+  weight_decay: 0.0005
+  warmup_epochs: 1
+  amp: false
+  seed: 0
+  patience: 4
+
+loss:
+  hsic: 0.5
+  proto: 0.5
+  aux: 0.2
+  gate_l1: 0.01
+  proto_momentum: 0.99
+  temp: 0.07
+  margin_beta: 0.5
+
+sampler:
+  confusion_json: null
+  beta: 1.0
+
+val:
+  conf: 0.001
+  iou: 0.7
+  val_every: 2

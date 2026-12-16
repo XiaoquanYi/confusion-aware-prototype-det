@@ -1,0 +1,33 @@
+# ---- Python 虚拟环境与字节码 ----
+.venv/
+.venv-gpu/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# ---- 数据集（公开基准，不随仓分发；下载后由 data/ 脚本生成五折划分）----
+# 划分索引清单存放在 splits/ 下，随仓保留。
+datasets/
+!splits/
+
+# ---- 运行产物：权重 / 缓存 / 训练曲线 / 日志 均不进 git ----
+# 对外发布的指标汇总在发布前复制到 results/（见仓库公开化清单）。
+runs/
+*.pt
+*.pth
+*.npz
+*.cache
+*.log
+*.pid
+
+# ---- 论文生成的交付文档（源脚本与 figs 保留；成稿走投稿系统或 Release）----
+paper/submission/
+**/*.docx
+**/*.pdf
+
+# ---- IDE / 系统 ----
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

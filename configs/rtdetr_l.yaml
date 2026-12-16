@@ -1,0 +1,31 @@
+# ============================================================
+# RT-DETR-l 外部对照档配置（占位，native runner 尚未实现）
+#
+# 注意：本配置不经过 engine.train。engine.train 是 YOLOv8 检测头 + v8DetectionLoss，
+# 与 RT-DETR 的 Transformer 解码器头 / DETR 损失不兼容。
+# 由 scripts/queue_external.ps1 的 native runner 读取下列字段，调用 ultralytics
+# 原生 `yolo detect train`；指标需折算成 eval_report 同 schema 的 metrics.json。
+#
+# 8GB 显存：batch 先 8，OOM 降到 4。rtdetr-l 约 70M 参数，跨范式对照档。
+# ============================================================
+
+runner: native
+model: rtdetr-l.pt        # ultralytics 原生权重（首次运行自动下载）
+project: runs
+name: cv_rtdetr
+
+data:
+  nc: 6
+  names: [crazing, inclusion, patches, pitted_surface, rolled_in_scale, scratches]
+  imgsz: 640
+
+train:
+  epochs: 200
+  batch: 8
+  workers: 4
+  seed: 0
+  amp: true
+
+val:
+  conf: 0.001
+  iou: 0.7

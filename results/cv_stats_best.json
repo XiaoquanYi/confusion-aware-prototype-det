@@ -1,0 +1,347 @@
+{
+  "protocol": "5-fold CV over all 1800 images, clean eval (no test-time augmentation)",
+  "weights": "best-on-val",
+  "folds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "per_fold": {
+    "base": {
+      "f0": {
+        "val": {
+          "mAP50": 0.7372,
+          "mAP50-95": 0.4764,
+          "precision": 0.6967,
+          "recall": 0.6112
+        },
+        "test": {
+          "mAP50": 0.7011,
+          "mAP50-95": 0.435,
+          "precision": 0.674,
+          "recall": 0.6116
+        },
+        "epoch": 114
+      },
+      "f1": {
+        "val": {
+          "mAP50": 0.7768,
+          "mAP50-95": 0.4768,
+          "precision": 0.7441,
+          "recall": 0.6848
+        },
+        "test": {
+          "mAP50": 0.6886,
+          "mAP50-95": 0.4159,
+          "precision": 0.6788,
+          "recall": 0.6268
+        },
+        "epoch": 74
+      },
+      "f2": {
+        "val": {
+          "mAP50": 0.7773,
+          "mAP50-95": 0.5131,
+          "precision": 0.7258,
+          "recall": 0.6377
+        },
+        "test": {
+          "mAP50": 0.7121,
+          "mAP50-95": 0.4776,
+          "precision": 0.7084,
+          "recall": 0.5514
+        },
+        "epoch": 159
+      },
+      "f3": {
+        "val": {
+          "mAP50": 0.8174,
+          "mAP50-95": 0.5298,
+          "precision": 0.7977,
+          "recall": 0.6731
+        },
+        "test": {
+          "mAP50": 0.7169,
+          "mAP50-95": 0.4329,
+          "precision": 0.6831,
+          "recall": 0.6147
+        },
+        "epoch": 119
+      },
+      "f4": {
+        "val": {
+          "mAP50": 0.7772,
+          "mAP50-95": 0.5328,
+          "precision": 0.7499,
+          "recall": 0.6589
+        },
+        "test": {
+          "mAP50": 0.7315,
+          "mAP50-95": 0.4198,
+          "precision": 0.729,
+          "recall": 0.5714
+        },
+        "epoch": 124
+      }
+    },
+    "v8n": {
+      "f0": {
+        "val": {
+          "mAP50": 0.6759,
+          "mAP50-95": 0.3847,
+          "precision": 0.7034,
+          "recall": 0.6513
+        },
+        "test": {
+          "mAP50": 0.6715,
+          "mAP50-95": 0.3648,
+          "precision": 0.6633,
+          "recall": 0.6717
+        },
+        "epoch": 39
+      },
+      "f1": {
+        "val": {
+          "mAP50": 0.7524,
+          "mAP50-95": 0.4846,
+          "precision": 0.7293,
+          "recall": 0.7153
+        },
+        "test": {
+          "mAP50": 0.6884,
+          "mAP50-95": 0.4163,
+          "precision": 0.7245,
+          "recall": 0.6202
+        },
+        "epoch": 169
+      },
+      "f2": {
+        "val": {
+          "mAP50": 0.7533,
+          "mAP50-95": 0.4637,
+          "precision": 0.6838,
+          "recall": 0.7451
+        },
+        "test": {
+          "mAP50": 0.6815,
+          "mAP50-95": 0.4038,
+          "precision": 0.6731,
+          "recall": 0.6346
+        },
+        "epoch": 124
+      },
+      "f3": {
+        "val": {
+          "mAP50": 0.7566,
+          "mAP50-95": 0.5024,
+          "precision": 0.7242,
+          "recall": 0.7022
+        },
+        "test": {
+          "mAP50": 0.6587,
+          "mAP50-95": 0.3731,
+          "precision": 0.6739,
+          "recall": 0.6155
+        },
+        "epoch": 124
+      },
+      "f4": {
+        "val": {
+          "mAP50": 0.7564,
+          "mAP50-95": 0.4918,
+          "precision": 0.7056,
+          "recall": 0.7066
+        },
+        "test": {
+          "mAP50": 0.6904,
+          "mAP50-95": 0.3744,
+          "precision": 0.6942,
+          "recall": 0.5992
+        },
+        "epoch": 164
+      }
+    }
+  },
+  "summary": {
+    "val_mAP50": {
+      "base": {
+        "mean": 0.7772,
+        "std": 0.0284,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.7389,
+        "std": 0.0353,
+        "n": 5
+      }
+    },
+    "val_mAP50-95": {
+      "base": {
+        "mean": 0.5058,
+        "std": 0.0277,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.4654,
+        "std": 0.0473,
+        "n": 5
+      }
+    },
+    "val_precision": {
+      "base": {
+        "mean": 0.7428,
+        "std": 0.037,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.7093,
+        "std": 0.0182,
+        "n": 5
+      }
+    },
+    "val_recall": {
+      "base": {
+        "mean": 0.6531,
+        "std": 0.0293,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.7041,
+        "std": 0.0339,
+        "n": 5
+      }
+    },
+    "test_mAP50": {
+      "base": {
+        "mean": 0.71,
+        "std": 0.0162,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.6781,
+        "std": 0.0131,
+        "n": 5
+      }
+    },
+    "test_mAP50-95": {
+      "base": {
+        "mean": 0.4362,
+        "std": 0.0245,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.3865,
+        "std": 0.0223,
+        "n": 5
+      }
+    },
+    "test_precision": {
+      "base": {
+        "mean": 0.6947,
+        "std": 0.0233,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.6858,
+        "std": 0.0244,
+        "n": 5
+      }
+    },
+    "test_recall": {
+      "base": {
+        "mean": 0.5952,
+        "std": 0.0321,
+        "n": 5
+      },
+      "v8n": {
+        "mean": 0.6282,
+        "std": 0.0274,
+        "n": 5
+      }
+    }
+  },
+  "paired_t": {
+    "v8n_vs_base_test_mAP50": {
+      "n": 5,
+      "delta": -0.0319,
+      "sd": 0.0211,
+      "t": -3.378,
+      "p_two_sided": 0.0278,
+      "p_one_sided": 0.0139,
+      "dz": -1.51
+    },
+    "v8n_vs_base_test_mAP50-95": {
+      "n": 5,
+      "delta": -0.0498,
+      "sd": 0.0301,
+      "t": -3.693,
+      "p_two_sided": 0.021,
+      "p_one_sided": 0.0105,
+      "dz": -1.65
+    }
+  },
+  "per_class_test": {
+    "crazing": {
+      "base": {
+        "mean": 0.3705,
+        "std": 0.0569
+      },
+      "v8n": {
+        "mean": 0.2898,
+        "std": 0.0558
+      }
+    },
+    "inclusion": {
+      "base": {
+        "mean": 0.7894,
+        "std": 0.0419
+      },
+      "v8n": {
+        "mean": 0.7651,
+        "std": 0.0493
+      }
+    },
+    "patches": {
+      "base": {
+        "mean": 0.875,
+        "std": 0.064
+      },
+      "v8n": {
+        "mean": 0.8771,
+        "std": 0.0434
+      }
+    },
+    "pitted_surface": {
+      "base": {
+        "mean": 0.7987,
+        "std": 0.0529
+      },
+      "v8n": {
+        "mean": 0.7319,
+        "std": 0.0383
+      }
+    },
+    "rolled_in_scale": {
+      "base": {
+        "mean": 0.5582,
+        "std": 0.0592
+      },
+      "v8n": {
+        "mean": 0.5365,
+        "std": 0.0345
+      }
+    },
+    "scratches": {
+      "base": {
+        "mean": 0.8683,
+        "std": 0.0327
+      },
+      "v8n": {
+        "mean": 0.8683,
+        "std": 0.0201
+      }
+    }
+  }
+}

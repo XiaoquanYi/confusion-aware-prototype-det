@@ -1,0 +1,40 @@
+{
+  "protocol": "5-fold CV, final-epoch weights, image-level paired bootstrap over 1800 test images",
+  "n_images": 1800,
+  "B": 2000,
+  "point_mAP50": {
+    "base": 0.7081,
+    "d1": 0.709,
+    "d3": 0.7284,
+    "d1d3": 0.719
+  },
+  "pairs": {
+    "d1": {
+      "delta": 0.0008,
+      "boot_mean": 0.0012,
+      "ci95": [
+        -0.0149,
+        0.0171
+      ],
+      "p_one_sided": 0.446
+    },
+    "d3": {
+      "delta": 0.0203,
+      "boot_mean": 0.02,
+      "ci95": [
+        0.0055,
+        0.0361
+      ],
+      "p_one_sided": 0.0045
+    },
+    "d1d3": {
+      "delta": 0.0109,
+      "boot_mean": 0.0107,
+      "ci95": [
+        -0.0056,
+        0.0268
+      ],
+      "p_one_sided": 0.096
+    }
+  }
+}

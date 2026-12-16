@@ -1,0 +1,61 @@
+# ============================================================
+# D1 + D3 -> Neurocomputing  主实验配置
+# 论文对应：Texture-Semantics Disentangled Detection with
+#           Confusion-Aware Prototype Regularization
+# ============================================================
+
+project: runs
+name: d3_only
+
+data:
+  root: datasets/NEU-DET      # data/prepare_neudet.py 生成的目录
+  nc: 6
+  names: [crazing, inclusion, patches, pitted_surface, rolled_in_scale, scratches]
+  imgsz: 640
+  mosaic: 0.0            # 训练前期 mosaic 概率；最后 10 epoch 关闭见 close_mosaic
+  close_mosaic: 10
+  hsv_h: 0.0             # 灰度图，色相无用，保持 0 以符合"只用亮度信息"的表述
+  hsv_s: 0.0
+  hsv_v: 0.4
+  flip_lr: 0.5
+  scale: 0.0             # 随机缩放幅度（等价于 ultralytics 的 scale 增广）
+
+model:
+  use_hf: false          # D3-only：不接高频分支
+  cfg: yolov8s.yaml
+  pretrained: yolov8s.pt # 有则部分加载；没有会自动退回随机初始化
+  hf_width: 32           # 高频分支基础通道数
+
+train:
+  epochs: 200
+  batch: 16
+  workers: 4
+  optimizer: SGD
+  lr0: 0.01
+  lrf: 0.01
+  momentum: 0.937
+  weight_decay: 0.0005
+  warmup_epochs: 3
+  amp: true
+  seed: 0
+  patience: 30
+
+loss:
+  hsic: 0.0          # D3-only 关闭          # lambda1：高低频解耦约束
+  proto: 0.5         # lambda2：类原型对比正则
+  aux: 0.2           # lambda3：辅助余弦分类器（自适应 margin）
+  gate_l1: 0.0       # D3-only 关闭      # lambda4：门控稀疏，防止高频分支"抢戏"
+  proto_momentum: 0.99
+  temp: 0.07
+  margin_beta: 0.5
+
+sampler:
+  confusion_json: null   # 先跑 baseline，把 evaluate.py 输出的 confusion.json 填进来
+  beta: 1.0
+
+val:
+  conf: 0.001
+  iou: 0.7
+  val_every: 5
+
+

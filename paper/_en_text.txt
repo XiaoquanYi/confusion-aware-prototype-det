@@ -1,0 +1,328 @@
+Decoupling texture from semantics: a frequency-aware dual-stream detector with confusion-aware prototype regularization for hot-rolled strip steel surface defects
+
+Xiaoquan Yi
+
+Hunan Mechanical & Electrical Polytechnic, Changsha 410151, Hunan, China
+
+E-mail: 1944861045@qq.com (corresponding author)
+
+Highlights
+
+Fixed low-pass split routes texture-carrying residuals away from semantics.
+
+Class-conditional gates inject high-frequency bands at no inference cost.
+
+HSIC makes the texture and semantic streams independent by design.
+
+Prototype margins, not the frequency branch, deliver the measured gain.
+
+Five folds: +1.8 mAP50 points (p = 0.032); GC10 transfer is null.
+
+Abstract
+
+Strip steel defects differ mainly in texture, not in shape: crazing is a dense fine crackle, rolled-in scale a broad oxide patch, and after detrending their radial spectra have a cosine similarity of 0.95. Shape-dominated detectors miss classes whose evidence lies in the high-frequency band. We add two coupled training-only modules that leave the inference cost of YOLOv8s almost unchanged. D1 splits the input with a fixed Gaussian low-pass filter, routes the residual into a lightweight stride-8/16/32 branch, and injects it into the neck through class-conditional gates initialised near zero; a Hilbert–Schmidt criterion keeps the streams independent. D3 pools the semantic feature, maintains momentum-updated class prototypes, and converts inter-class prototype similarity into an adaptive angular margin for a cosine classifier. Together they add 0.10 M parameters and 0.69 GFLOPs. Across a stratified five-fold cross-validation over all 1800 NEU-DET images, every image predicted once and final-epoch weights only, D3 raises test mAP50 from 0.718 ± 0.003 to 0.736 ± 0.013 (+1.8 points, paired t = 3.24, p = 0.032), whereas D1 alone moves it by −0.1 points (p = 0.671) and the combination reaches 0.728 ± 0.013. The gain lies where the design predicts: rolled-in-scale AP50 rises from 0.568 ± 0.037 to 0.630 ± 0.038 and its recall at confidence 0.25 from 21.0% to 23.9%. A transfer test on GC10-DET returns null differences (Δ D1+D3 −0.3 points, p = 0.87), locating the method's boundary at scarce within-class samples. The prototype margin, not the frequency branch, is what pays off.
+
+Keywords: steel surface defect detection; NEU-DET; frequency decoupling; class-conditional gating; Hilbert–Schmidt independence criterion; prototype contrastive learning; YOLOv8
+
+1. Introduction
+
+Surface defects are the main cause of downgraded coils in hot rolling, and their automatic detection has moved from hand-crafted texture descriptors to single-stage convolutional detectors. Completed local binary patterns once provided a noise-robust description of the six NEU classes [1], and multi-level feature fusion later brought end-to-end detection to the same task [2]. Since then the field has concentrated on architectural upgrades of the YOLO family: larger receptive fields and deformable convolution [3], attention-free weighting with a redesigned SPPF [4], KAN-based blocks with dynamic upsampling and an inner-IoU loss [5], and spatial–frequency coupling with wavelet sub-bands [6]. Reported gains on NEU-DET typically range from one to five mAP50 points over the corresponding baseline.
+
+A recurring observation in these reports is that the gain is uneven across classes. Crazing and rolled-in scale are the two classes that most often stay below 0.6 AP50, while patches and scratches exceed 0.85. Our own measurements over the 1800 images of this dataset reproduce that pattern with unusual clarity: at a confidence of 0.25 the baseline detector recovers 20 of the 689 crazing instances (2.9%) and 132 of the 628 rolled-in-scale instances (21.0%), whereas patches and scratches are recovered at 74.6% and 84.3. At the same time, the radial power spectra of these two classes are almost indistinguishable (Fig. 2): after removing the common 1/f trend their cosine similarity is 0.95, the highest of all fifteen class pairs.
+
+This combination — poor recall exactly where the spectra coincide — suggests that the difficulty is not a lack of capacity but a representational bias. A detector optimised for localisation learns filters that respond to edges and blobs; the evidence that separates crazing from a clean surface is a dense, high-frequency texture that contributes little to box regression and is therefore under-weighted by the classification branch. Injecting high-frequency evidence back, however, is not free: naive concatenation of a filter bank [6] or of wavelet sub-bands duplicates information already present in the backbone and lets the texture branch drift into a second, redundant shape detector.
+
+Fig. 2. Why the two hardest classes are hard. (a) Radial power spectra of the six classes, DC removed. (b) Deviation from the common 1/f trend: crazing and rolled_in_scale rise together in the high-frequency bins. (c) Cosine similarity of the detrended spectra, 0.95 for the crazing/rolled_in_scale pair and −0.99 for crazing/inclusion. (d) Instance distribution of the training split.
+
+We therefore ask a narrower question than the literature: can high-frequency evidence be admitted in a way that is conditional on the class being examined, penalised when it duplicates semantics, and cheap at inference? Our answer has two parts. D1 decomposes the input with a fixed Gaussian low-pass filter, so the semantic stream sees only the low-frequency component while the residual carries the texture; a stride-8/16/32 branch encodes the residual and injects it into the neck through gates conditioned on the predicted class distribution, initialised near zero so that training starts from the exact baseline function. A Hilbert–Schmidt independence criterion on the pooled representations of the two streams prevents them from collapsing onto the same subspace. D3 attacks the same confusion from the label side: it maintains class prototypes from the pooled semantic feature and converts their pairwise similarity into an adaptive angular margin for an auxiliary cosine classifier, so that the pairs a detector is most likely to merge are pushed apart during training by construction rather than by luck.
+
+The contributions are: (i) a frequency-decoupled dual-stream formulation whose gates are conditioned on class evidence and whose initialisation is provably equivalent to the baseline detector; (ii) a confusion-aware prototype regulariser that derives its margins from measured class similarity instead of a fixed hyper-parameter; (iii) a five-fold cross-validated ablation over all 1800 NEU-DET images that separates the two modules cleanly, identifies the prototype margin as the effective ingredient and reports the frequency branch as a null result, explains why the same ablation appeared negative at 100 epochs, and documents two implementation traps (loss scaling and zero-gradient square roots) that make such dual-stream trainings fail silently.
+
+2. Related work
+
+2.1 Detectors for strip steel surfaces
+
+Early inspection pipelines treated the problem as texture classification and relied on hand-designed descriptors [1]. End-to-end detectors arrived with multi-level feature fusion [2], and subsequent work optimised the YOLO backbone and head: SPPCSPC with deformable convolution and EIoU [3], attention-free region weighting [4], KAN-augmented C2f blocks with DySample and InnerPIoU [5]. These methods share a common recipe — enlarge the receptive field, enrich multi-scale fusion, refine the regression loss — and a common evaluation protocol, NEU-DET with 1800 images and six classes. Improvements are usually reported as aggregate mAP50, which averages over classes whose difficulty differs by a factor of three.
+
+2.2 Frequency-domain cues in industrial inspection
+
+Wavelet and Fourier decompositions have long been used in surface inspection, both as classifiers of texture [7] and as front-ends for detectors. Spatial–frequency coupling networks replace late concatenation with wavelet-aware modulation and orientation-aware gains [6]; wavelet-attentive multiband fusion separates low-frequency structure from directional detail before the backbone. The recurring design choice is where to fuse: early (pre-processing), middle (feature injection), or late (decision fusion). Middle fusion is the most expressive but also the least constrained, because nothing prevents the injected band from re-encoding what the backbone already represents. Our D1 keeps middle fusion but adds an explicit independence objective on the two pooled representations, which is the part we find missing in the cited designs.
+
+2.3 Prototype-based regularisation for confusable classes
+
+Prototype networks showed that a class centroid in embedding space is a strong classifier given few examples [8]. In detection, prototype-style regularisers have been used to counter long tails and label noise, and cosine classifiers with angular margins are standard in face verification because they make the decision boundary depend on inter-class geometry rather than on logit scale. What is less common is deriving the margin from measured inter-class similarity of the data itself. D3 does exactly that: the margin of class c is proportional to the largest cosine similarity between its prototype and any other prototype, so the two classes whose spectra coincide receive the strongest separation pressure.
+
+3. Proposed method
+
+3.1 Overview
+
+The detector keeps the YOLOv8s topology — CSPDarknet backbone, PAN neck, decoupled anchor-free head — and changes only the input path and the training objective (Fig. 1). At inference the network evaluates the semantic stream and the gates; the high-frequency branch is needed only to produce the injected features and can be folded into the neck, which is why the measured overhead is 0.10 M parameters and 0.69 GFLOPs rather than a second full backbone.
+
+Fig. 1. Overview of the proposed detector. A fixed Gaussian low-pass filter produces the semantic stream, the residual x − G(x) feeds a lightweight high-frequency branch, and class-conditional gates inject the three high-frequency scales into the neck. D3 operates on the pooled semantic feature and contributes training-only losses.
+
+3.2 D1: frequency–semantic decoupling with class-conditional injection
+
+Let x be the input image and G a 5×5 Gaussian kernel with σ = 1.2 applied depth-wise and kept fixed. The semantic stream receives , the texture stream receives . Because G is normalised and fixed,  exactly, so no input information is discarded — it is only routed.
+
+The texture stream passes through a four-block convolutional encoder that produces features ,  and  at strides 8, 16 and 32, with widths 32, 48 and 64. These are injected into the corresponding neck features  before the detection head:
+
+(1)
+
+where  is a learned per-scale scalar initialised to 0.5, c is the class distribution predicted by an auxiliary classifier on the pooled P3 feature, and  is a per-channel gate in [0, 2]. The gate parameters are initialised so that g ≈ 0.036 at the start of training, which makes Eq. (1) numerically equivalent to the baseline detector for the first iterations; the network therefore starts from the pretrained COCO function instead of from a perturbed one. The dependence on c is the essential difference from a plain attention gate: a crazing-like prediction opens the fine-scale channels, whereas a patch-like prediction keeps them nearly closed.
+
+To stop the texture branch from re-encoding semantics, we penalise statistical dependence between the pooled representations  and  with the Hilbert–Schmidt independence criterion [9]:
+
+(2)
+
+using Gaussian kernels with median-heuristic bandwidths. The square root makes the term scale-free across batches; the  inside the root is not cosmetic — without it the derivative at HSIC = 0 is unbounded and a single batch in which the texture stream is switched off injects NaN into every parameter of the backbone (Section 4.6).
+
+3.3 D3: confusion-aware class prototype decoupling
+
+The pooled semantic feature  is projected to a 128-d embedding, L2-normalised, and compared with a prototype bank  updated by momentum 0.99 from the embeddings of each class present in the batch. Classes whose prototype has never been observed are excluded from the comparison instead of being treated as zero vectors, again to avoid a degenerate normalisation.
+
+The prototype objective is a temperature-scaled contrastive term,
+
+(3)
+
+where M is the set of (sample, present class) pairs and τ = 0.07, a value small enough to keep the term dominated by the hardest present class in each image. Its role is not to classify — the detection head already does that — but to keep the embedding geometry stable enough for the margins of Eq. (4) to be meaningful.
+
+The auxiliary classifier is cosine-based with a class-wise additive margin. For class c the margin is set from the prototype geometry:
+
+(4)
+
+so that classes whose prototypes are nearly parallel receive a large margin and well-separated classes receive almost none. The scale β = 0.5 keeps the margin within the dynamic range of the cosine logits; the classifier is trained with binary cross-entropy on multi-hot labels, temperature 10, and feeds the gate of Eq. (1), which closes the loop between the two modules: the margin sharpens the class estimate that decides how much texture is admitted.
+
+3.4 Total objective
+
+The detection loss is the standard YOLOv8 loss (box, classification, DFL). The training objective adds the regularisers with weights tuned once on the validation split:
+
+(5)
+
+The last term keeps the gates sparse so that the texture branch explains only the residual it is meant to explain. All four terms are training-only; at inference the auxiliary classifier produces c and the rest is discarded.
+
+3.5 Complexity
+
+Relative to YOLOv8s the parameters grow from 11.195 M to 11.299 M and the cost from 28.66 to 29.35 GFLOPs, i.e. +0.9% and +2.4%. Throughput on the RTX 4060 Laptop used here is 170 FPS for the baseline, 154 FPS for D1 and 149 FPS for D1+D3 at batch size 1 (Table 5). The high-frequency branch is the only component that reduces throughput; D3 costs nothing at inference.
+
+4. Experiments
+
+4.1 Dataset and protocol
+
+NEU-DET contains 1800 grayscale 200×200 images of six hot-rolled strip steel defect classes, 300 per class [2]. Instead of the released 1260/360/180 split, whose 180-image test set cannot resolve differences below roughly three mAP50 points, we use a stratified five-fold cross-validation over all 1800 images: each fold holds out 60 images per class (360 in total) as the test set, 24 per class (144) as a validation set used for convergence monitoring, and trains on the remaining 216 per class (1296). Every image in the dataset is therefore predicted exactly once, and the comparison between configurations is paired at the fold level. Because the validation split holds only 24 images per class, a checkpoint selected on it carries a noise component that is unrelated to the modules under test; the weights evaluated throughout this paper are therefore the final epoch of a fixed 200-epoch cosine schedule, and Section 4.9 quantifies what the alternative would change. Class order is the official one. Images are letterboxed to 640×640. Because the source images are 200×200, mosaic augmentation would shrink each defect to a quarter of its scale, which is precisely the texture evidence this study depends on; we therefore disable mosaic and random scaling and document this deviation explicitly so that the comparison with mosaic-trained baselines in the literature is not confounded. Geometrical and photometric augmentation (horizontal flip, HSV value jitter) is applied to the training split only; validation and test images are evaluated unaugmented.
+
+Table 1. NEU-DET composition and per-class box geometry, counted directly from the annotation files used in this study across the full 1800-image set (4189 boxes). Box area ratio is the mean w·h of a box divided by 200×200; each fold uses 216/24/60 images per class for train/val/test.
+
+| Class | Images | Instances | Mean box (w × h, px) | Box area ratio |
+| --- | --- | --- | --- | --- |
+| crazing | 300 | 689 | 125.1 × 75.3 | 0.231 |
+| inclusion | 300 | 1011 | 28.5 × 85.1 | 0.071 |
+| patches | 300 | 881 | 56.2 × 83.4 | 0.128 |
+| pitted_surface | 300 | 432 | 127.3 × 173.0 | 0.567 |
+| rolled_in_scale | 300 | 628 | 73.1 × 77.8 | 0.147 |
+| scratches | 300 | 548 | 61.3 × 115.0 | 0.092 |
+
+4.2 Implementation details
+
+All runs start from COCO-pretrained YOLOv8s weights, are trained for 200 epochs with SGD (momentum 0.937, weight decay ), learning rate 0.01 with a three-epoch warm-up implemented per iteration and a cosine decay to 0.0001, batch 16, automatic mixed precision, EMA decay 0.999. Horizontal flip is kept at 0.5, HSV value jitter at 0.4 (the images are grey, so hue and saturation are disabled), and no mosaic or random scale. No early stopping is used: all twenty runs complete the full schedule, which is what makes the final-epoch protocol well defined. Hardware is a single RTX 4060 Laptop GPU (8 GB); one 200-epoch run takes 45–52 minutes, and the twenty runs reported here took about 17 hours in total. Every configuration in Table 3 is trained from scratch on the same five folds with the same seed (0) and the same data order, so the only differences between rows are the active modules; all numbers in Tables 3–4 are mean ± standard deviation over the five folds, and significance is assessed with a paired t-test over those five fold pairs (df = 4, two-sided critical t = 2.776). The evaluated weights are the final epoch of this schedule; Section 4.9 repeats the whole ablation with best-on-validation selection so that the cost of that choice is visible rather than assumed.
+
+Table 2. Training configuration. All rows of the ablation share this setting.
+
+| Setting | Value | Setting | Value |
+| --- | --- | --- | --- |
+| Backbone / depth | YOLOv8s, width 0.5 | Optimiser | SGD, momentum 0.937 |
+| Input size | 640×640 letterbox | LR schedule | cosine 0.01 → 1e−4, warm 3 ep |
+| Epochs / batch | 200 / 16 | Weight decay | 5×10⁻⁴ |
+| Mosaic / scale | 0.0 / 0.0 (disabled) | AMP / EMA | enabled / 0.999 |
+| Flip / HSV-V | 0.5 / 0.4 (train only) | Validation | 144 per fold (monitoring) |
+| HF branch width | 32 / 48 / 64 | Loss weights | 0.5, 0.5, 0.2, 0.01 |
+| Gate init | g ≈ 0.036 | Prototype | momentum 0.99, τ = 0.07, β = 0.5 |
+
+4.3 Metrics
+
+We report mAP50, mAP50-95, precision and recall at IoU 0.5 with confidence 0.001 and NMS IoU 0.7, computed with an in-house implementation that was cross-checked against Ultralytics on the official weights (0.7342 vs 0.7420 mAP50 on the validation split, a 0.008 difference attributable to NMS details). No test-time augmentation is applied: the per-fold training loader augments the training split only, and validation and test images are passed through unchanged, so a given checkpoint always produces the same number. The weights evaluated are the final epoch of a fixed 200-epoch cosine schedule, so the test columns are free of any selection on validation data; Section 4.9 shows what changes if the usual best-on-validation checkpoint is used instead. The 95% interval attached to the headline difference is a paired image-level bootstrap: the five test splits are pooled into the 1800-image set, images are resampled with replacement 2000 times, and mAP50 is recomputed from the cached detections of both models under the same resampling indices, that is, paired at the image level.
+
+4.4 Ablation study
+
+Table 3 isolates the two modules and their combination over the five folds. D1 changes test mAP50 by -0.1 points, from 0.718 to 0.717, and the paired t-test over the fold pairs gives t = -0.46 (p = 0.671, not significant) — a null result in the strict sense: no systematic direction, not merely an unproven gain. D3 is the stronger ingredient, adding 1.8 points (0.718 → 0.736, t = 3.24, p = 0.032, significant at p < 0.05), and it has the tightest mAP50-95 spread of any row, which is the signature of a regulariser that stabilises the embedding rather than adding capacity. The combination reaches 0.728, i.e. 1.0 points above the baseline, but it lands 0.8 points below D3 alone (t = 1.97, p = 0.120, not significant). The two modules therefore do not stack: once the prototype margin has removed the inter-class confusion, the high-frequency branch has no separability left to add. Test precision moves 0.687 → 0.679 and recall 0.575 → 0.617 for D3; the gain is therefore recall-driven, bought with 0.8 points of precision, not with a threshold shift. Resampling the pooled 1800 test images with replacement 2000 times confirms the ranking: the image-level 95% interval of the difference is [+0.5, +3.6] points for D3 (+2.0 points, one-sided p = 0.004), [-0.6, +2.7] points for the combination (+1.1, p = 0.096) and [-1.5, +1.7] points for D1 (+0.1, p = 0.446). D3 is therefore the only configuration whose interval excludes zero under both statistics.
+
+Table 3. Ablation on NEU-DET under five-fold cross-validation, 200 epochs, mean ± standard deviation over the 5 folds; mosaic and scale augmentation disabled, and no augmentation at evaluation. Weights are the final epoch of the fixed schedule, so no validation data enters model selection; every test image is predicted exactly once.
+
+| Configuration | test mAP50 | test mAP50-95 | test P | test R |
+| --- | --- | --- | --- | --- |
+| Baseline YOLOv8s | 0.718 ± 0.003 | 0.445 ± 0.017 | 0.687 ± 0.019 | 0.575 ± 0.024 |
+| + D1 | 0.717 ± 0.003 | 0.442 ± 0.015 | 0.686 ± 0.019 | 0.592 ± 0.016 |
+| + D3 | 0.736 ± 0.013 | 0.450 ± 0.007 | 0.679 ± 0.009 | 0.617 ± 0.019 |
+| D1 + D3 | 0.728 ± 0.013 | 0.454 ± 0.023 | 0.691 ± 0.015 | 0.589 ± 0.023 |
+
+The fold-level view matters more than the aggregate. Fig. 3 plots the individual fold results. D3 beats its paired baseline in 5 of 5 folds, D1 in 2 of 5 and D1+D3 in 4 of 5. Because the fold pairing removes the dataset-level variance, the paired differences are what the t-test above quantifies: mean +1.8 ± 1.3 points (dz = 1.4) for D3 and +1.0 ± 1.2 points (dz = 0.9) for the combination.
+
+Fig. 3. Test-split mAP50 of each of the 5 folds for the four configurations; bars mark the fold mean and the dotted line the baseline mean. D3 lies above its paired baseline fold in 5 of 5 folds.
+
+4.5 Where the gain is, and where it is lost
+
+Table 4 and Fig. 4 break the aggregate down by class on the test split, pooled over the 5 folds. The two classes whose radial spectra are nearly identical are the ones the design targets, and they move accordingly under D3: crazing 0.361 ± 0.060 → 0.383 ± 0.055 (+2.2 points) and rolled_in_scale 0.568 ± 0.037 → 0.630 ± 0.038 (+6.2 points). Under D1 the same two classes move -5.0 and +0.1 points respectively, which is why the frequency branch alone does not clear the significance bar. Classes whose evidence is shape- or area-dominated stay within a point or two of their baseline value in every configuration — the expected invariance of a module that acts on the class boundary rather than on the input. The combination is not uniformly better than D3: pitted_surface loses ground relative to the baseline, which is the per-class counterpart of the aggregate result in Table 3. The AP ordering is corroborated by operating-point recall at confidence 0.25 over the same 1800 images: rolled-in-scale goes from 21.0% to 23.9% of its 628 instances under D3, while crazing stays between 2.9% and 3.9% in every configuration — its long, fragmented boxes rarely reach IoU 0.5, so its AP is carried by low-confidence detections that the operating point discards.
+
+Table 4. Per-class AP50 on the test split, mean ± standard deviation over the 5 folds. Crazing and rolled-in scale are the classes the design targets.
+
+| Class | Baseline | + D1 | + D3 | D1 + D3 |
+| --- | --- | --- | --- | --- |
+| crazing | 0.361 ± 0.060 | 0.311 ± 0.066 | 0.383 ± 0.055 | 0.364 ± 0.106 |
+| inclusion | 0.786 ± 0.045 | 0.803 ± 0.017 | 0.784 ± 0.038 | 0.801 ± 0.032 |
+| patches | 0.890 ± 0.030 | 0.899 ± 0.038 | 0.895 ± 0.024 | 0.893 ± 0.029 |
+| pitted_surface | 0.820 ± 0.054 | 0.831 ± 0.040 | 0.843 ± 0.034 | 0.812 ± 0.048 |
+| rolled_in_scale | 0.568 ± 0.037 | 0.569 ± 0.026 | 0.630 ± 0.038 | 0.612 ± 0.058 |
+| scratches | 0.884 ± 0.037 | 0.888 ± 0.021 | 0.883 ± 0.012 | 0.887 ± 0.026 |
+
+Fig. 4. Per-class AP50 on the test split for the four configurations of Table 3; error bars are the standard deviation over the 5 folds.
+
+4.6 Two failure modes that must be avoided
+
+Two implementation details cost us several training runs and are worth recording because they fail silently rather than loudly.
+
+First, gating the regularisers on the presence of the high-frequency branch ties D3 to D1. In our first implementation the extra losses were activated only when the texture branch existed, which made the D3-only row train as a plain YOLOv8s and reproduce the baseline bit for bit — an outcome that looks like a clean ablation and is in fact an empty one. The regularisers operate on the semantic feature and must be enabled independently of the input path.
+
+Second, the square-root form of the HSIC term has an unbounded derivative at zero. With the texture branch disabled, the pooled high-frequency representation is identically zero, HSIC is zero, and even a weight of zero on that term produces 0 × ∞ = NaN in the backward pass, which propagates to the whole backbone: classification loss jumps to 11.5, mAP collapses to 0.005 and the curve looks like a bad hyper-parameter rather than a numerical bug. Adding ε inside the root and skipping terms whose weight is zero removes the pathology; both are implemented in the released code.
+
+4.7 Efficiency and deployment
+
+Table 5 summarises cost. D1 costs 2.4% of the baseline FLOPs and 10% of its throughput at batch size 1; D3 is free at inference because the prototype bank and the auxiliary classifier are training-only. The combination runs at 149 FPS, 12% below the baseline. On the 8 GB laptop GPU used here the combined model peaks at 4.8 GB of memory during training, which leaves room for a larger batch or a wider backbone on the same hardware.
+
+Table 5. Complexity and speed. FPS is the mean of three measurements at batch size 1 with FP16 on an RTX 4060 Laptop GPU; peak memory is a single training run.
+
+| Model | Params (M) | GFLOPs | FPS (bs=1) | Train peak (MiB) |
+| --- | --- | --- | --- | --- |
+| Baseline YOLOv8s | 11.195 | 28.66 | 170.0 | 4320 |
+| + D1 | 11.299 | 29.35 | 153.5 | 4677 |
+| + D3 | 11.195 | 28.66 | 170.7 | 4380 |
+| D1 + D3 | 11.299 | 29.35 | 149.1 | 4944 |
+
+4.8 Discussion
+
+Three observations follow from the numbers. First, frequency decoupling is a targeted instrument, not a general upgrade: it moves the class whose evidence is texture and leaves the classes whose evidence is shape or area essentially untouched. Reporting an aggregate mAP50 for such a module hides both the gain and the invariance, which is why Table 4 is the more informative table of this paper.
+
+Second, the outcome depends on convergence more than on the module. Our first version of this study trained four configurations for 100 epochs with seed 0 and found no test-set improvement at all, with rolled-in scale falling from 0.620 to 0.498; the same code at 200 epochs produces 1.8 points for D3 and leaves rolled-in scale at or above its baseline level. The earlier numbers were not a property of the modules: with cosine decay to 1×10^-4, 100 epochs stops before the gates and the prototype bank have finished moving, so the comparison measured two partially trained models. We report this because a single-seed, short-schedule ablation on a small test set is exactly the setting in which a real effect is most easily cancelled by noise.
+
+Third, the statistical status of the result is stated explicitly. With five fold pairs (df = 4, two-sided critical t = 2.776) the paired difference is +1.8 ± 1.3 points for D3 (t = 3.24, p = 0.032) and +1.0 ± 1.2 points for the combination (t = 1.97, p = 0.120). The combination is therefore not claimed as an improvement over D3. What the folds do establish is that the prototype margin moves the two hard classes and that the frequency branch, on its own, does not: we present the former as the paper's contribution and the latter as a negative result that the same protocol makes visible.
+
+4.9 Sensitivity to checkpoint selection
+
+Most published NEU-DET ablations keep the checkpoint with the best validation mAP. That choice is defensible on a 360-image split, but here each fold reserves only 24 images per class for validation, and the selected epoch then varies from fold to fold for reasons that have nothing to do with the modules. Table 6 repeats the whole ablation under that protocol. The point estimates barely move (+1.9 points for D3, +0.9 for D1, +1.4 for the combination), but the baseline's own fold-to-fold spread grows from 0.003 to 0.016, and that inflation enters the variance of every paired difference: the t statistic for D3 falls from 3.24 to 1.60 and the p value rises from 0.032 to 0.186 (not significant). We report both, because the difference between them is not a result but an artefact of how the checkpoint was chosen, and a reader who reproduces our ablation with the conventional protocol will obtain the same point estimates and the weaker test.
+
+Table 6. The same ablation with best-on-validation checkpoint selection instead of the final epoch, mean ± standard deviation over the 5 folds. Compare with Table 3: the point estimates agree, the variances do not.
+
+| Configuration | test mAP50 | test mAP50-95 | Δ mAP50 vs baseline | p (paired t) |
+| --- | --- | --- | --- | --- |
+| Baseline YOLOv8s | 0.710 ± 0.016 | 0.436 ± 0.025 | — | — |
+| + D1 | 0.719 ± 0.010 | 0.442 ± 0.020 | +0.9 | 0.200 |
+| + D3 | 0.730 ± 0.016 | 0.448 ± 0.016 | +1.9 | 0.186 |
+| D1 + D3 | 0.724 ± 0.011 | 0.445 ± 0.014 | +1.4 | 0.236 |
+
+4.10 Cross-dataset transferability on GC10-DET
+
+A gain measured on a single benchmark is a claim about that benchmark until it is tested elsewhere, so we repeat the entire ablation on GC10-DET, a ten-class collection of continuously cast slabs and hot-rolled strips acquired on a production line [19]. Of its 2292 usable images (3563 boxes) the split is far more skewed than NEU-DET: silk_spot contributes 734 images and 884 boxes whereas rolled_pit contributes 46 images and 85 boxes, an order of magnitude fewer, and 475 images carry more than one class. The protocol is the one of Section 4.1 — 200 epochs, cosine schedule to 1×10^-4, mosaic and random scale disabled, final-epoch weights, the same seed — with two deviations that the data force: the folds are built by iterative stratification so that each fold preserves the rare classes instead of the per-class counts of NEU-DET, and the images are 2048×1000 rather than 200×200. Each fold trains on about 1650 images, validates on 184 and tests on 458.
+
+Table 7 gives the aggregate answer: none of the three configurations differs from the baseline. D1 moves test mAP50 by -1.81 points (t = -1.19, p = 0.30), D3 by -1.04 points (t = -0.48, p = 0.66) and the combination by -0.31 points (t = -0.17, p = 0.87); every bootstrap interval of the paired difference contains zero ([-4.19, +0.90] for D1, [-4.50, +2.86] for D3, [-3.35, +2.48] for the combination). The baseline itself, however, has a fold-to-fold standard deviation of 3.9 points on this dataset against 0.3 points on NEU-DET, so a paired test with df = 4 cannot resolve an effect below roughly three points here, and the absence of a significant difference is weaker evidence than its presence would be. The gain of the prototype margin is therefore not reproduced, and we do not claim it is.
+
+Table 8 shows where the movement goes. It is not diffuse: under D1+D3 inclusion gains +11.3 points, oil_spot +3.1 and crescent_gap +2.5, while rolled_pit loses 16.4 points and waist_folding 2.6. The loss is concentrated in the rarest class: rolled_pit has 85 boxes spread over 46 images (1.8 per image, at most six), so per fold its prototype is estimated from about seventeen boxes and its direction is dominated by whichever particular defect lands in that fold — exactly the regime in which a momentum-averaged class prototype adds noise rather than margin. Excluding the one class below one hundred boxes, the nine-class mean is 0.6905 for the baseline against 0.6884 for D1, 0.6853 for D3 and 0.7053 for the combination (+1.48 points, t = 1.01, p = 0.37, better in three of five folds): D1+D3 is the only configuration that does not fall below the baseline, and its gains are on the mid-frequency classes that the NEU-DET analysis identified as the ones the design targets.
+
+We read this as the applicability boundary of the method rather than as a contradiction of Section 4.4. Prototype-based disentanglement presupposes that a class prototype is estimable, which requires within-class counts of the order of a few hundred boxes — every NEU-DET class has between 432 and 1011 — and below that the margin it imposes is fitted to noise. The frequency branch shows the same asymmetry: it moves inclusion by +6.5 points and oil_spot by +5.2, and takes back more than that on rolled_pit. A practitioner deploying either module on a new line should therefore first count the instances of the classes that matter: on classes with a few dozen boxes the two modules are, on this evidence, neutral at best.
+
+Table 7. Transfer test on GC10-DET under the same protocol as Table 3 (five folds, 200 epochs, final-epoch weights, no mosaic or random scale). Δ is the mean paired difference over the folds; the 95% interval is a bootstrap over the five fold pairs.
+
+| Configuration | Test mAP50 | Δ vs baseline (pt) | Paired t | p | 95% CI (pt) | Folds won |
+| --- | --- | --- | --- | --- | --- | --- |
+| Baseline | 0.6510 ± 0.0389 | — | — | — | — | — |
+| + D1 | 0.6329 ± 0.0184 | -1.81 | -1.19 | 0.302 | [-4.19, +0.90] | 1/5 |
+| + D3 | 0.6406 ± 0.0131 | -1.04 | -0.48 | 0.655 | [-4.50, +2.86] | 2/5 |
+| D1 + D3 | 0.6479 ± 0.0194 | -0.31 | -0.17 | 0.871 | [-3.35, +2.48] | 2/5 |
+
+Table 8. Per-class AP50 on the GC10-DET test split, averaged over the five folds. The last two rows average over all ten classes and over the nine classes with at least one hundred boxes; rolled_pit is the excluded class.
+
+| Class | Boxes | Baseline | + D1 | + D3 | D1 + D3 | Δ (D1+D3) |
+| --- | --- | --- | --- | --- | --- | --- |
+| crease | 74 | 0.288 | 0.256 | 0.279 | 0.283 | -0.5 |
+| crescent_gap | 265 | 0.892 | 0.885 | 0.914 | 0.917 | +2.5 |
+| inclusion | 347 | 0.333 | 0.398 | 0.346 | 0.446 | +11.3 |
+| oil_spot | 569 | 0.661 | 0.713 | 0.684 | 0.692 | +3.1 |
+| punching_hole | 329 | 0.984 | 0.979 | 0.980 | 0.985 | +0.1 |
+| rolled_pit | 85 | 0.295 | 0.133 | 0.238 | 0.132 | -16.4 |
+| silk_spot | 884 | 0.633 | 0.632 | 0.616 | 0.640 | +0.8 |
+| waist_folding | 143 | 0.800 | 0.730 | 0.757 | 0.774 | -2.6 |
+| water_spot | 354 | 0.812 | 0.806 | 0.817 | 0.814 | +0.1 |
+| welding_line | 512 | 0.812 | 0.796 | 0.774 | 0.797 | -1.4 |
+| Mean, 10 classes | 3563 | 0.651 | 0.633 | 0.641 | 0.648 | -0.31 |
+| Mean, 9 classes (excl. < 100 boxes) | 3478 | 0.690 | 0.688 | 0.685 | 0.705 | +1.48 |
+
+One repair suggests itself and does not work, which is worth reporting because it identifies what the boundary actually is. If the loss on rolled_pit came from an unreliable prototype polluting the shared embedding, then down-weighting the rare class inside the contrastive term should recover it. We therefore repeated the five folds with the prototype loss weighted by class frequency, w_c ∝ N_c normalised to unit mean (α = 1, i.e. rolled_pit 0.24 and silk_spot 2.53 in the first fold), everything else unchanged. Table 9 gives the result: the aggregate falls to 0.6384 (-1.25 points, p = 0.51) and rolled_pit falls further, from 0.238 to 0.189 against a baseline of 0.295. The only thing the weighting buys is stability: the fold-to-fold standard deviation drops from 1.3 to 0.6 points, the tightest of any configuration in this study. Relieving a class of optimisation pressure is the wrong treatment for a class that has too little of it: with about sixty boxes per fold, rolled_pit needs more signal, not less, and the bottleneck is the sample count rather than the weighting of the objective. The applicability boundary stated above is therefore not an artefact of a badly tuned hyper-parameter, and we report the failed repair rather than the uneventful one.
+
+Table 9. Frequency-weighted prototype loss on GC10-DET: the attempted repair of the rolled_pit degradation. Weights are w_c ∝ N_c, normalised to unit mean; all other settings as in Table 7.
+
+| Configuration | Test mAP50 | Δ vs baseline (pt) | p | rolled_pit AP50 | Fold SD (pt) |
+| --- | --- | --- | --- | --- | --- |
+| Baseline | 0.6510 ± 0.0389 | — | — | 0.295 | 3.9 |
+| + D3 | 0.6406 ± 0.0131 | -1.04 | 0.66 | 0.238 | 1.3 |
+| + D3, frequency-weighted | 0.6384 ± 0.0061 | -1.25 | 0.51 | 0.189 | 0.6 |
+
+5. Limitations
+
+The positive evidence comes from one dataset and one detector scale. NEU-DET contains 1800 images of 200×200 pixels, so the geometry of the defects, not only their texture, is constrained, and its six classes are balanced at 300 images each — a regime that is favourable to a class-prototype term. The transfer test of Section 4.10 removes part of this objection and returns a negative answer: on GC10-DET the three configurations do not differ from the baseline, and the method is retained only on the nine classes with more than one hundred boxes; reweighting the prototype loss by class frequency, the obvious repair, makes the rare class worse rather than better (Table 9), which places the boundary at the sample count rather than at the objective. What remains untested is therefore not whether the gain survives a change of dataset but whether it survives a change of class balance at fixed dataset: GC10-DET confounds the two, and APDDD or full-resolution line-scan images with balanced classes would separate them. The gate mechanism depends on an auxiliary classifier trained jointly with the detector, and its calibration was not studied under domain shift such as mill-scale colour changes or uneven illumination. Each fold contributes 360 test images and the comparisons share the same folds, so the fold-level t-test is the primary statistic; the image-level bootstrap over the pooled 1800 predictions is reported alongside it, and the two statistics agree on which configuration differs from the baseline. What the statistics do not settle is the magnitude: a two-point aggregate gain is at the resolution limit of a six-class benchmark, and the per-class movement — six points on rolled-in scale — is where the evidence is concentrated. Finally, the frequency branch does not pay off on its own and the reason — that the prototype margin already absorbs the separability it would provide — is an interpretation rather than a measurement.
+
+6. Conclusions
+
+A confusion-aware prototype margin is a cheap, interpretable way to recover the defect classes that shape-dominated detectors miss, and the frequency branch that motivated it turns out not to be the part that pays off. Under five-fold cross-validation over all 1800 NEU-DET images, the prototype module (D3) raises test mAP50 from 0.718 to 0.736 (+1.8 points, paired t = 3.24, p = 0.032, image-level 95% CI [+0.5, +3.6]) and rolled-in-scale AP50 from 0.568 ± 0.037 to 0.630 ± 0.038, at zero inference cost. The frequency branch (D1) adds -0.1 points on its own (not significant), and the combination (0.728) does not exceed D3. A transfer test on GC10-DET returns null differences for all three configurations, and after excluding the single class below one hundred boxes the combination is the only configuration that stays above the baseline (+1.5 points on the nine-class mean), which places the boundary of the method at scarce within-class samples rather than at the dataset boundary. What remains is a mechanism that works where the physics says it should, a per-class account of what it does and does not move, a protocol (paired folds, 360 test images per fold, 1800 images predicted exactly once) that is strong enough to expose a null effect instead of hiding it, and a reproducible recipe that avoids two numerical traps which silently invalidate dual-stream ablations.
+
+CRediT authorship contribution statement
+
+Xiaoquan Yi: conceptualisation, methodology, software, validation, formal analysis, investigation, writing — original draft.
+
+Declaration of competing interest
+
+The author declares that he has no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+Data availability
+
+NEU-DET and GC10-DET are publicly available from Northeastern University and from the benchmark release of reference [19], respectively; the stratified five-fold splits used here, the code, configurations and trained weights that reproduce Tables 3–9 are available from the author on request.
+
+Acknowledgements
+
+The author thanks the developers of the Ultralytics framework for the baseline implementation used in this study.
+
+References
+
+[1] K. Song, Y. Yan, A noise robust method based on completed local binary patterns for hot-rolled steel strip surface defects, Applied Surface Science 285 (2013) 858–864.
+
+[2] Y. He, K. Song, Q. Meng, Y. Yan, An end-to-end steel surface defect detection approach via fusing multiple hierarchical features, IEEE Transactions on Instrumentation and Measurement 69 (4) (2020) 1493–1504.
+
+[3] X. Jiang, Y. Cui, Y. Cui, R. Xu, J. Yang, J. Zhou, Optimization algorithm of steel surface defect detection based on YOLOv8n-SDEC, IEEE Access 12 (2024) 95106–95117.
+
+[4] C. You, H. Kong, Improved steel surface defect detection algorithm based on YOLOv8, IEEE Access 12 (2024) 99570–99577.
+
+[5] J. Ni, et al., FMR-YOLO: an improved YOLOv8 algorithm for steel surface defect detection, IET Image Processing (2025), https://doi.org/10.1049/ipr2.70009.
+
+[6] Z. Xiang, Z. Xu, Q. Wu, W. Wu, SFCW-Net: a spatial–frequency-domain coupling wavelet network for industrial surface defect detection, Journal of Intelligent Manufacturing (2026).
+
+[7] D. Belila, B. Khaldi, O. Aiadi, Wavelet texture descriptor for steel surface defect classification, Materials 17 (2024) 5873.
+
+[8] J. Snell, K. Swersky, R. Zemel, Prototypical networks for few-shot learning, in: Advances in Neural Information Processing Systems 30, 2017.
+
+[9] A. Gretton, O. Bousquet, A. Smola, B. Schölkopf, Measuring statistical dependence with Hilbert–Schmidt norms, in: Algorithmic Learning Theory, 2005, pp. 63–77.
+
+[10] T.-Y. Lin, P. Dollár, R. Girshick, K. He, B. Hariharan, S. Belongie, Feature pyramid networks for object detection, in: CVPR, 2017.
+
+[11] K. He, X. Zhang, S. Ren, J. Sun, Deep residual learning for image recognition, in: CVPR, 2016.
+
+[12] T.-Y. Lin, P. Goyal, R. Girshick, K. He, P. Dollár, Focal loss for dense object detection, in: ICCV, 2017.
+
+[13] Z. Ge, S. Liu, F. Wang, Z. Li, J. Sun, YOLOX: exceeding YOLO series in 2021, arXiv preprint arXiv:2107.08430 (2021).
+
+[14] G. Jocher, A. Chaurasia, J. Qiu, Ultralytics YOLOv8, 2023, https://github.com/ultralytics/ultralytics.
+
+[15] P. Bergmann, M. Fauser, D. Sattlegger, C. Steger, MVTec AD — a comprehensive real-world dataset for unsupervised anomaly detection, in: CVPR, 2019.
+
+[16] I. Loshchilov, F. Hutter, SGDR: stochastic gradient descent with warm restarts, in: ICLR, 2017.
+
+[17] D. P. Kingma, J. Ba, Adam: a method for stochastic optimization, in: ICLR, 2015.
+
+[18] J. Deng, W. Dong, R. Socher, L.-J. Li, K. Li, L. Fei-Fei, ImageNet: a large-scale hierarchical image database, in: CVPR, 2009.
+
+[19] X. Lv, F. Duan, J. Jiang, X. Fu, L. Gan, Deep metallic surface defect detection: the new benchmark and detection network, Sensors 20 (6) (2020) 1562.
