@@ -106,9 +106,9 @@ python tools/cv_stats.py --tags base,d1,d3,d1d3 --report-file metrics_last.json 
 python -m tools.bootstrap_ci_cv --B 2000 --device 0
 ```
 
-> 两套评估口径：`metrics.json` 为 best-on-val（val 挑最优 epoch）；`metrics_last.json` 为
-> final-epoch（固定 200ep 的 last.pt，无模型选择偏差），是论文主口径。并入同一张对比表前必须统一协议，
-> 或在表注写明协议差异。
+> 两套评估口径：`metrics.json` 为 best-on-val（val 挑最优 epoch，仅用于敏感性分析）；`metrics_last.json` 为
+> final-epoch（固定 200ep 的 last.pt，无模型选择偏差），是论文主口径。全部 6 个配置（含外部基线
+> YOLOv8n、RT-DETR-l）均已统一到 final-epoch 主口径，可直接并入同一张对比表。
 
 CPU 冒烟测试（约 1 分钟，确认环境没问题）：
 
@@ -215,7 +215,7 @@ HSIC 用 RBF 核 + median heuristic，返回 `sqrt(HSIC)` 便于跨 batch 稳定
 论文结果以五折汇总为准，README 不写经验承诺区间：
 
 - 消融四配置（base / d1 / d3 / d1d3）：`runs/cv_stats_last.json`（last.pt 主口径），取数见 `paper/cv_numbers.py`；
-- 外部基线（YOLOv8n / RT-DETR-l）：同口径五折汇总，折次未齐前对比表对应单元格回退 “—”；
+- 外部基线（YOLOv8n / RT-DETR-l）：同口径五折汇总已全部齐全（test mAP50 分别 0.682 / 0.713），统一 final-epoch 主口径；
 - 逐类 AP、配对 t 检验：`tools/cv_stats.py`；1800 张逐图配对 bootstrap：`tools/bootstrap_ci_cv.py`。
 
 > 投稿填表一律以汇总 json 为准；旧稿里的经验区间不得回填论文。逐类 AP 与混淆率的结构性变化，

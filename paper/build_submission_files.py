@@ -12,6 +12,7 @@ Run:  .\\.venv-gpu\\Scripts\\python.exe -m paper.build_submission_files
 """
 import os
 import sys
+from datetime import date
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -152,8 +153,8 @@ def build_highlights(path):
 def build_cover_letter(path):
     doc = Document()
     _setup(doc)
-    # TODO(重投)：提交当天更新日期。
-    _para(doc, "7 December 2026", size=11, space_after=14)
+    _today = date.today()
+    _para(doc, f"{_today.day} {_today.strftime('%B %Y')}", size=11, space_after=14)
     _para(doc, "To the Editors of Neurocomputing,", size=11, space_after=12)
     _para(doc, "Dear Editors,", size=11, space_after=12)
     _para(doc, "We are pleased to submit our manuscript entitled \u201c" + TITLE +
