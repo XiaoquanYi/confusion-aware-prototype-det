@@ -15,14 +15,14 @@
 
 ## per_fold/ — 逐折报告
 
-每个文件对应一次训练的 `report/metrics.json`，命名为 `cv_f<折>_<配置>_metrics.json`。
+每个配置每折有两个文件：`cv_f<折>_<配置>_metrics_last.json`（final-epoch，主口径）与
+`cv_f<折>_<配置>_metrics.json`（best-on-val，敏感性口径）。6 个配置 × 5 折 × 2 口径 = 60 个文件，全部齐全。
 
-- 内部四配置 `base / d1 / d3 / d1d3`：fold 0–4 全齐（20 个），均为 final-epoch 口径。
-- 外部基线 `v8n`：fold 0–4 全齐（5 个）；`rtdetr`：fold 0 已齐，fold 1–4 随云端训练补齐。
+- 内部四配置 `base / d1 / d3 / d1d3` 与外部基线 `v8n / rtdetr` 均在同一五折、同一 200 epoch、同一 seed 下完成。
 
-## 协议差异（务必随表注保留）
+## 口径说明
 
-- 内部四配置使用 **final-epoch 权重（last.pt）**，不参与模型选择，无选择偏差。
-- 外部检测器 YOLOv8n、RT-DETR-l 使用 **best-on-val 权重（best.pt）**；二者与主表同五折、同 200 epoch、
-  同 seed，仅 checkpoint 选择不同。同表对比时该差异已在表注写明。
+- **主口径 final-epoch（last.pt）**：所有 6 个配置统一使用固定 200 epoch 计划的最后一个权重，不参与模型选择，
+  无选择偏差，对应主消融表与 `*_metrics_last.json`。
+- **敏感性 best-on-val（best.pt）**：仅用于敏感性分析，不进主表，对应 `*_metrics.json`。
 - 所有数字与 `paper/cv_numbers.py` 的取数一致；本目录不含手算或临时统计。

@@ -250,8 +250,7 @@ def external_rows() -> list[list[str]]:
 
     指标未齐的标签取数自动回退 “—”；参数量 / GFLOPs / FPS 属效率表，
     待 results/ 归集后另行填入，不在此表。
-    注意：v8n 当前为 best-on-val 口径，并入主表前需统一为 final-epoch 协议，
-    或在表注写明协议差异。
+    v8n 与 rtdetr 均已统一为 final-epoch 协议，与本方法四变体同口径，可直接并入主表。
     """
     rows = [["Configuration", "test mAP50", "test mAP50-95", "test P", "test R"]]
     for t in EXT_TAGS:

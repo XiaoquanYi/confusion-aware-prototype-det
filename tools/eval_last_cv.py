@@ -23,7 +23,8 @@ from engine.train import build_model
 from engine.validate import evaluate
 
 TAG_CFG = {"base": "configs/baseline.yaml", "d1": "configs/d1_only.yaml",
-           "d3": "configs/d3_only.yaml", "d1d3": "configs/default.yaml"}
+           "d3": "configs/d3_only.yaml", "d1d3": "configs/default.yaml",
+           "v8n": "configs/baseline_n.yaml"}
 
 DATASETS = {
     "neu": {"cfg": TAG_CFG, "root": "datasets/NEU-DET_cv/fold{fold}", "prefix": ""},

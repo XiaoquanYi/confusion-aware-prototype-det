@@ -682,12 +682,11 @@ caption(f"Table 3. Ablation on NEU-DET under five-fold cross-validation, 200 epo
         f"epoch of the fixed schedule, so no validation data enters model selection; every "
         f"test image is predicted exactly once.", above=True)
 three_line_table(table3, [4.2, 2.95, 2.95, 2.95, 2.95], font_size=8.2)
-para("Note. The first four rows are the proposed configurations using the final-epoch "
-     "weights of the fixed 200-epoch schedule (no validation-based model selection). The "
-     "last two rows are external detectors trained on the identical five folds, 200 epochs, "
-     "image size and seed, but evaluated with the best-on-validation checkpoint (best.pt), "
-     "their native selection protocol, so their checkpoint convention differs from the first "
-     "four rows. Em dashes indicate five-fold results that are not yet available.",
+para("Note. All six rows are evaluated with the final-epoch weights of the fixed "
+     "200-epoch schedule on the identical five folds, image size and seed; no validation "
+     "data enters model selection, and every test image is predicted exactly once. The "
+     "last two rows are external detectors (YOLOv8n and RT-DETR-l) included for "
+     "cross-architecture comparison under the same protocol.",
      size=8.5, align="left", first_line=False, space_after=8)
 beats = {t: CV.beats_count(t) for t in CV.TAGS}
 para(f"The fold-level view matters more than the aggregate. Fig. 3 plots the individual "

@@ -32,19 +32,21 @@ foreach ($f in $summaryFiles) {
     }
 }
 
-# 2) 各折 metrics.json（只认正式命名 cv_f<k>_<tag>，自动排除 smoke/interrupted 等目录）
+# 2) 各折 metrics（best 与 last 两个口径都归集，只认正式命名 cv_f<k>_<tag>，自动排除 smoke/interrupted）
 $copied = 0
 $missing = 0
 foreach ($tag in $Tags) {
     foreach ($k in $Folds) {
         $name = "cv_f${k}_${tag}"
-        $s = Join-Path $runs "$name\report\metrics.json"
-        if (Test-Path $s) {
-            Copy-Item -LiteralPath $s -Destination (Join-Path $perFold "${name}_metrics.json") -Force
-            $copied++
-        } else {
-            Write-Warning "未齐：$name（等对应折次跑完后重跑本脚本）"
-            $missing++
+        foreach ($rf in @('metrics.json', 'metrics_last.json')) {
+            $s = Join-Path $runs "$name\report\$rf"
+            if (Test-Path $s) {
+                Copy-Item -LiteralPath $s -Destination (Join-Path $perFold "${name}_$rf") -Force
+                $copied++
+            } else {
+                Write-Warning "未齐：$name\$rf（等对应折次跑完后重跑本脚本）"
+                $missing++
+            }
         }
     }
 }
