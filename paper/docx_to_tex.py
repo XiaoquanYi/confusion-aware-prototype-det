@@ -28,9 +28,9 @@ FIGS = {  # 图号 -> 文件（docx 里图与 caption 相邻，按 caption 号�
     4: "fig4_per_class.png",
 }
 
-TITLE = ("Decoupling texture from semantics: a frequency-aware dual-stream detector "
-         "with confusion-aware prototype regularization for hot-rolled strip steel "
-         "surface defects")
+TITLE = ("Confusion-aware prototype regularization for hot-rolled strip steel "
+         "surface defect detection: an inference-free training objective with a "
+         "frequency-stream ablation")
 
 # 正文里的行内数学片段 -> LaTeX。按长度降序替换，避免短串抢先命中。
 INLINE = [

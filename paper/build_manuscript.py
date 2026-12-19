@@ -254,9 +254,9 @@ def three_line_table(rows, widths_cm, header=True, font_size=8.5):
 # ==================================================================
 t = doc.add_paragraph()
 t.alignment = WD_ALIGN_PARAGRAPH.CENTER
-r = t.add_run("Decoupling texture from semantics: a frequency-aware dual-stream detector "
-              "with confusion-aware prototype regularization for hot-rolled strip steel "
-              "surface defects")
+r = t.add_run("Confusion-aware prototype regularization for hot-rolled strip steel "
+              "surface defect detection: an inference-free training objective with a "
+              "frequency-stream ablation")
 r.bold = True
 r.font.size = Pt(15)
 r.font.name = "Times New Roman"
@@ -1098,12 +1098,13 @@ para("The authors declare that they have no known competing financial interests 
      size=10.5)
 
 h1("Data availability")
-# TODO(任务9)：仓库/Zenodo DOI 拿到后，把下面 "available from the corresponding
-# author on request" 替换为公开仓库链接与 DOI 标识。
 para("NEU-DET and GC10-DET are publicly available from Northeastern University and from the "
-     "benchmark release of reference [19], respectively; the stratified five-fold splits used "
-     "here, the code, configurations and trained weights that reproduce Tables 3–9 are "
-     "available from the corresponding author on request.", size=10.5)
+     "benchmark release of reference [19], respectively. The stratified five-fold splits, code "
+     "and configurations used here are publicly available in the GitHub repository "
+     "https://github.com/XiaoquanYi/confusion-aware-prototype-det, and the 30 trained "
+     "last-epoch checkpoints that reproduce Tables 3–9 are archived in the Figshare repository "
+     "under DOI 10.6084/m9.figshare.35436598 "
+     "(https://doi.org/10.6084/m9.figshare.35436598).", size=10.5)
 
 h1("Funding")
 para("This work was supported in part by the Hunan Provincial Natural Science Foundation of "

@@ -27,9 +27,9 @@ try:
 except ImportError:  # 以 -m paper.build_submission_files 方式运行时
     from paper import cv_numbers as CV
 
-TITLE = ("Decoupling texture from semantics: a frequency-aware dual-stream detector "
-         "with confusion-aware prototype regularization for hot-rolled strip steel "
-         "surface defects")
+TITLE = ("Confusion-aware prototype regularization for hot-rolled strip steel "
+         "surface defect detection: an inference-free training objective with a "
+         "frequency-stream ablation")
 AUTHORS = ["Xiaoquan Yi", "Xianghong Deng", "Sichao Zhang"]
 AFFIL = "Hunan Mechanical & Electrical Polytechnic, Changsha 410151, Hunan, China"
 EMAILS = ("E-mail addresses: 1944861045@qq.com (X. Yi), 403106424@qq.com (X. Deng), "
@@ -180,9 +180,9 @@ def build_cover_letter(path):
     _para(doc, "All results come from a paired five-fold protocol (four configurations, "
           "twenty training runs, 360 test images per fold) with paired t-tests and "
           "bootstrap confidence intervals reported alongside every comparison. "
-          # TODO(任务9)：仓库/Zenodo DOI 到位后，把下句改为公开仓库链接与 DOI。
-          "Code, configurations and trained weights are available from the corresponding "
-          "author.",
+          "Code and configurations are publicly available at "
+          "https://github.com/XiaoquanYi/confusion-aware-prototype-det, and the trained "
+          "weights are archived in Figshare under DOI 10.6084/m9.figshare.35436598.",
           size=11, space_after=10)
     _para(doc, "We confirm that this manuscript is original, has not been published "
           "previously, and is not under consideration by any other journal. All authors "
